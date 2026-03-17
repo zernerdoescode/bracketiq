@@ -1,0 +1,9 @@
+dash
+dash-bootstrap-components
+plotly
+pandas
+sqlalchemy
+psycopg2-binary
+scipy
+python-dotenv
+gunicorn

@@ -248,9 +248,13 @@ def apply_user_weights(
     off_weight = weights.get("off_weight", 1.0)
     def_weight = weights.get("def_weight", 1.0)
 
-    off_component = team_a["AdjO"] - team_b["AdjD"]
-    def_component = team_b["AdjO"] - team_a["AdjD"]
-    weighted_margin = (off_weight * off_component) - (def_weight * def_component)
+    # Offensive advantage: difference in offensive efficiency (higher AdjO = better)
+    off_advantage = team_a["AdjO"] - team_b["AdjO"]
+    # Defensive advantage: difference in defensive efficiency (LOWER AdjD = better,
+    # so we flip the sign: team with lower AdjD gets a positive advantage)
+    def_advantage = team_b["AdjD"] - team_a["AdjD"]
+
+    weighted_margin = (off_weight * off_advantage) + (def_weight * def_advantage)
 
     # SOS adjustment
     sos_adj = weights.get("sos_adj", 0)
@@ -273,7 +277,9 @@ def predict_neutral(team_a: dict, team_b: dict, weights: dict) -> dict:
     team_a, team_b: dicts from get_team_stats().
     weights: user slider values.
     """
-    base_eff_margin = (team_a["AdjO"] - team_b["AdjD"]) - (team_b["AdjO"] - team_a["AdjD"])
+    # AdjEM_a - AdjEM_b: positive means Team A is better
+    # (AdjO - AdjD) is efficiency margin; lower AdjD = better defense
+    base_eff_margin = (team_a["AdjO"] - team_a["AdjD"]) - (team_b["AdjO"] - team_b["AdjD"])
     eff_margin = apply_user_weights(base_eff_margin, team_a, team_b, weights)
 
     base_tempo = (team_a["AdjT"] + team_b["AdjT"]) / 2.0
@@ -285,7 +291,10 @@ def predict_neutral(team_a: dict, team_b: dict, weights: dict) -> dict:
     effective_sigma = MARGIN_SIGMA + weights.get("chaos", 0)
     win_prob_a = float(norm.cdf(predicted_margin / effective_sigma))
 
-    predicted_total = tempo * ((team_a["AdjO"] + team_b["AdjO"]) / 200.0)
+    # Each team's expected scoring rate against the opponent's defense
+    score_a_rate = (team_a["AdjO"] + team_b["AdjD"]) / 2.0
+    score_b_rate = (team_b["AdjO"] + team_a["AdjD"]) / 2.0
+    predicted_total = tempo * (score_a_rate + score_b_rate) / 100.0
     score_a = (predicted_total / 2.0) + (predicted_margin / 2.0)
     score_b = (predicted_total / 2.0) - (predicted_margin / 2.0)
 
